@@ -101,6 +101,10 @@
       const L = A.PH_LEN, hw = A.HALF_W + 0.6, hh = A.HALF_H + 0.6;
       return { outline: dShape(hw, hh), near: -7.6, far: L - 7.6, bottom: hh, lying: rm.orient === 'flat', build: g => buildNema(A, S, g, hw, hh, L) };
     }
+    if (A.GEOM) {
+      const G = A.GEOM, lying = rm.orient !== 'upright';
+      return { outline: circle(G.R), near: -G.L / 2, far: G.L / 2, bottom: G.R + (G.qcHolder && rm.orient === 'holder' ? 1.5 : 0), lying, build: g => buildCyl(A, S, g, G) };
+    }
     const R = A.R, L = A.PH_LEN;
     return { outline: circle(R), near: -L / 2, far: L / 2, bottom: R, lying: rm.orient === 'side', build: g => buildAcr(A, S, g, R, L) };
   }
@@ -132,6 +136,34 @@
     inner.rotation.x = Math.PI / 2;
     if (S.room.orient === 'side') tape(ph, circle(R), 0, -L / 2, L / 2);
     ph.add(inner);
+  }
+  /* generic cylinder for the QC scenarios: uniform cylinder, sealed Ge-68 source, alignment phantom */
+  function buildCyl(A, S, ph, G) {
+    const R = G.R, L = G.L;
+    if (G.sealed) {
+      ph.add(new T.Mesh(new T.CylinderGeometry(R, R, L, 48).rotateX(Math.PI / 2), mat(G.color, { roughness: 0.6 })));
+      const lbl = new T.Mesh(new T.CylinderGeometry(R + 0.02, R + 0.02, 6, 48, 1, true, -0.6, 1.2).rotateX(Math.PI / 2), mat(0xffd400, { side: T.DoubleSide })); ph.add(lbl);
+      if (G.qcHolder && S.room.orient === 'holder') {
+        const base = new T.Mesh(new T.BoxGeometry(2 * R + 4, 1.5, 8), mat(0x37424b, { roughness: 0.7 })); base.position.set(0, -R - 0.75, -L / 2 + 4); ph.add(base);
+        const arm = new T.Mesh(new T.BoxGeometry(2 * R + 4, 1.5, 8), mat(0x37424b, { roughness: 0.7 })); arm.position.set(0, -R - 0.75, L / 2 - 4); ph.add(arm);
+      }
+    } else {
+      ph.add(new T.Mesh(new T.CylinderGeometry(R, R, L, 48).rotateX(Math.PI / 2), glass()));
+      const P = S.ph || {}, hot = !!P.act, full = P.water || G.markers;
+      if (full && !G.markers) {
+        const w = new T.Mesh(new T.CylinderGeometry(R - 0.5, R - 0.5, L - 1, 40).rotateX(Math.PI / 2), mat(hot ? 0xffb347 : 0x6fb6e0, { transparent: true, opacity: hot ? 0.5 : 0.4 }));
+        ph.add(w);
+      }
+      if (G.markers) {
+        ph.add(new T.Mesh(new T.CylinderGeometry(R - 0.4, R - 0.4, L - 0.8, 40).rotateX(Math.PI / 2), mat(0xdde8ef, { transparent: true, opacity: 0.25 })));
+        G.markers.forEach(m => {
+          const w = S.wells && S.wells[m.id], c = w && w.act ? 0xffb347 : 0x223038;
+          const b = new T.Mesh(new T.SphereGeometry(0.6, 14, 10), mat(c, { emissive: w && w.act ? 0x553000 : 0 })); b.position.set(m.x / 10, m.y / 10, m.z / 10); ph.add(b);
+        });
+      }
+      [-1, 1].forEach(sg => { const cap = new T.Mesh(new T.CylinderGeometry(R + 0.3, R + 0.3, 0.8, 48).rotateX(Math.PI / 2), mat(0x9fb0bb, { transparent: true, opacity: 0.8 })); cap.position.z = sg * (L / 2 + 0.4); ph.add(cap); });
+    }
+    tape(ph, circle(R), 0, -L / 2, L / 2);
   }
   function buildHoffman(A, S, ph, Ro, L, holder) {
     ph.add(new T.Mesh(new T.CylinderGeometry(Ro, Ro, L, 48).rotateX(Math.PI / 2), glass()));

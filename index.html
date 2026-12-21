@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PET phantom lab</title>
-<meta name="claude:search" content="A browser training simulator for PET technologists: prepare, fill and scan the ACR PET phantom. Draw and assay Dose A and Dose B, dilute the F-18 stock, fill the 1000 mL water bag and cylinders, take test doses, mix, top off, then place the phantom on a generic PET/CT table, level it and center it with gantry lasers. Simulated images with SUV pass/fail, scoring, debrief and instructor fault injection. Builds on the dose calibrator lab.">
+<meta name="claude:search" content="A browser training simulator for PET technologists: prepare, fill and scan the ACR, Hoffman and NEMA phantoms, plus cross-calibration, daily Ge-68 QC and PET/CT alignment. Draw and assay Dose A and Dose B, dilute the F-18 stock, fill the 1000 mL water bag and cylinders, take test doses, mix, top off, then place the phantom on a generic PET/CT table, level it and center it with gantry lasers. Simulated images with SUV pass/fail, scoring, debrief and instructor fault injection. Builds on the dose calibrator lab.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -33,10 +33,20 @@ button{font:inherit;color:inherit;cursor:pointer}
   <h1><span class="hz"></span>PET phantom lab<small>Training simulator, not for clinical use</small></h1>
   <label class="field inline">Phantom
     <select id="scenario">
-      <option value="acr">ACR PET phantom</option>
-      <option value="hoffman">Hoffman 3D brain</option>
-      <option value="nema">NEMA IEC body (NU 2-2024)</option>
+      <optgroup label="Phantoms">
+        <option value="acr">ACR PET phantom</option>
+        <option value="hoffman">Hoffman 3D brain</option>
+        <option value="nema">NEMA IEC body (NU 2-2024)</option>
+      </optgroup>
+      <optgroup label="QC">
+        <option value="xcal">Cross-calibration (SUV)</option>
+        <option value="geqc">Daily QC (Ge-68)</option>
+        <option value="align">PET/CT alignment</option>
+      </optgroup>
     </select>
+  </label>
+  <label class="field inline" id="nucWrap">Nuclide
+    <select id="nuc"><option>F-18</option><option>Ga-68</option></select>
   </label>
   <div class="seg" role="group" aria-label="Mode" id="modeSeg">
     <button data-mode="guided" aria-pressed="true" title="Steps in order, with hints">Guided</button>
@@ -61,7 +71,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="panel"></div>
   </section>
   <aside class="card side" aria-label="Worksheet and log">
-    <h2 class="sec">Phantom dilution worksheet</h2>
+    <h2 class="sec" id="sheetTitle">Phantom dilution worksheet</h2>
     <div id="sheet"></div>
     <h2 class="sec">Lab log</h2>
     <div id="log" class="logbox"></div>
@@ -86,8 +96,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="core.js"></script>
 <script src="hoffman.js"></script>
 <script src="nema.js"></script>
+<script src="xcal.js"></script>
+<script src="geqc.js"></script>
+<script src="align.js"></script>
 <script src="scanner.js"></script>
 <script src="ui-scen.js"></script>
+<script src="ui-scen2.js"></script>
 <script src="ui.js"></script>
 </body>
 </html>

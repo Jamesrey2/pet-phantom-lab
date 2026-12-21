@@ -3,7 +3,7 @@
 A browser training simulator for PET technologists: prepare, fill and scan PET phantoms, from the hot lab to the gantry lasers. No install, no build step: open `index.html`. Builds on the dose calibrator lab (same look, sound and CRC-25R style console).
 
 ## Scenarios
-Pick the phantom in the header: ACR PET phantom, Hoffman 3D brain, or NEMA IEC body (NU 2-2024). All three share the hot lab, dose calibrator, clock, scanner room, modes and scoring.
+Pick the phantom or QC task in the header: ACR PET phantom, Hoffman 3D brain, NEMA IEC body (NU 2-2024), cross-calibration (SUV), daily QC (Ge-68) or PET/CT alignment. They share the hot lab, dose calibrator, clock, scanner room, modes and scoring.
 
 ### ACR PET phantom
 - Plan: site dose, ACR dose table (round up between rows), QC check, decay calculator.
@@ -27,6 +27,22 @@ Pick the phantom in the header: ACR PET phantom, Hoffman 3D brain, or NEMA IEC b
 ## Units
 The dose calibrator has a Ci / Bq UNITS key. Ci mode shows µCi and mCi; Bq mode auto-ranges Bq, kBq, MBq and GBq (1 mCi = 37 MBq). The choice is remembered, and the worksheet, log and console activity fields follow it (MBq in Bq mode). Plans and the ACR dose table stay in mCi, as the ACR publishes them.
 
+### Cross-calibration (SUV)
+- Uniform cylinder (about 5.8 L): weigh empty, fill leaving air, inject about 2 mCi (at scan) and flush, assay dose and residual, mix, top off, weigh full for the true volume.
+- Console: routine clinical protocol, nuclide, activity, assay time, residual and the net water mass as the weight. Result: scanner ROI mean vs the concentration expected from the assay, ratio = SUV mean, limit 0.95 to 1.05 (simulator value).
+- The trainee decides: in tolerance, find and repeat a preparation error, or call the physicist (scanner drift fault).
+
+### Daily QC (Ge-68)
+- No hot lab: check the sealed source label and decay it to today (Ge-68, 270.95 d), mount it in the QC holder, center with the lasers, run daily QC.
+- Results: coincidence rate, module singles, photopeak, energy and timing resolution, source activity, a sinogram and a per-module bar chart. Faults: dead module, gain drift, old source, unseated holder. The trainee decides: release, repeat, recalibrate, flag the source, or call service. Parameters and limits are generic, not any vendor's.
+
+### PET/CT alignment
+- Draw about 0.4 mCi, mix with 2 mL iodinated CT contrast, fill six marker wells (0.1 mL each, bubble-free), cap, wipe and survey.
+- Results: PET minus CT centroid per marker (dx, dy, dz), limit 2 mm (simulator value). Faults: a real 3.5 mm axial misregistration, a surface spill. The trainee decides: pass, repeat, or call service.
+
+### Ga-68 runs
+- ACR, NEMA and cross-calibration can run with Ga-68 (Nuclide picker in the header): a 2 mL generator eluate vial, 67.71 min half-life, the Ga-68 calibrator setting, and a console nuclide that must match. A wrong console nuclide applies the wrong branching fraction (0.889 vs 0.967) and decay correction. Positron range lowers small-object recovery. ACR and NEMA limits are written for F-18, so Ga-68 runs are practice.
+
 ## Read this before sharing it
 - Training tool, not for clinical use. The scanner is generic and not affiliated with any vendor.
 - ACR steps, dose table and pass limits follow the ACR Accreditation Support page "Phantom Testing: PET" (revised Nov 2026). Recovery coefficients, noise, artifact sizes and tolerances are simulation values.
@@ -35,4 +51,4 @@ The dose calibrator has a Ci / Bq UNITS key. Ci mode shows µCi and mCi; Bq mode
 - Hoffman: the 0.6 mCi target, bubble behavior, gray/white contrast and the 2.6 ratio limit are simulator values. NEMA: the phantom outline is simplified; recovery, variability and lung residual are simulated. Your vendor specification and physicist govern acceptance.
 
 ## Files
-`acr.js`, `hoffman.js`, `nema.js` scenario logic (no DOM), `units.js` activity units, `core.js` shared hot lab, calibrator and scanner logic, `ui.js` stations, `ui-scen.js` Hoffman and NEMA views, `scanner.js` 3D room, `pet.css` + `styles.css` (from the dose calibrator lab), `sound.js` (from the dose calibrator lab), `vendor/three.min.js` (three.js r159, MIT).
+`acr.js`, `hoffman.js`, `nema.js`, `xcal.js`, `geqc.js`, `align.js` scenario logic (no DOM), `units.js` activity units and nuclide, `core.js` shared hot lab, calibrator and scanner logic, `ui.js` stations, `ui-scen.js` Hoffman and NEMA views, `ui-scen2.js` QC views, `scanner.js` 3D room, `pet.css` + `styles.css` (from the dose calibrator lab), `sound.js` (from the dose calibrator lab), `vendor/three.min.js` (three.js r159, MIT).

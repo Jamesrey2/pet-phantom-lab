@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const MIN = 60e3;
-  const HL_F18 = 109.771;                 // min
+  const NUC = () => window.PetNuc.cur;
   const TZ = 'America/Phoenix';
   const V_BG = 5800;                      // mL, background volume implied by the ACR dose table (Dose B / patient dose x 70 kg)
   const BAG_ML = 1000;
@@ -84,7 +84,7 @@
   let rng = Math.random;
   function gauss() { let u = 0; while (u === 0) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); }
   const pick = a => a[Math.floor(rng() * a.length)];
-  const decay = dtMin => Math.pow(0.5, dtMin / HL_F18);
+  const decay = dtMin => Math.pow(0.5, dtMin / NUC().hl);
   const actAt = (x, t) => x ? x.A * decay((t - x.t) / MIN) : 0;       // x = {A (mCi), t (ms)}
   const add = (x, A, t) => { const cur = actAt(x, t); return { A: cur + A, t }; };
   const fmtTime = t => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(t);
@@ -108,16 +108,16 @@
     }
     const t0 = Date.parse('2026-12-21T07:30:00-07:00');
     const siteDose = pick([5, 7, 9, 10, 11, 13, 15]);
-    const stockLabel = +(30 + rng() * 45).toFixed(1);        // mCi/mL at t0
+    const stockLabel = NUC().id === 'F-18' ? +(30 + rng() * 45).toFixed(1) : +(NUC().conc[0] + rng() * (NUC().conc[1] - NUC().conc[0])).toFixed(1);        // mCi/mL at t0
     const stockTrue = stockLabel * (faults.hotStock ? 1.15 : 1);
     return {
-      mode, faults, t: t0, t0, siteDose,
-      stock: { label: stockLabel, vol: 1.0, act: { A: stockTrue * 1.0, t: t0 } },
+      kind: 'acr', nuc: NUC().id, mode, faults, t: t0, t0, siteDose,
+      stock: { label: stockLabel, vol: NUC().vol, act: { A: stockTrue * NUC().vol, t: t0 } },
       dil: null,                  // dilution vial {act, vol}
       row: null,
       syr: {},                    // A, B, TD1, TD2, CYL: {act, vol, from}
       rec: {},                    // recorded assays: key -> {val, t, setting}
-      cal: { setting: faults.calTc ? 'Tc-99m' : 'F-18', item: null, qcDone: !faults.qcDue, bkgDone: false, bias: 1 + gauss() * 0.004 },
+      cal: { setting: faults.calTc ? 'Tc-99m' : NUC().id, item: null, qcDone: !faults.qcDue, bkgDone: false, bias: 1 + gauss() * 0.004 },
       bag: { act: null, vol: BAG_ML, mixes: 0, td1Out: false },
       cyl: Object.fromEntries(CYL.map(c => [c.id, c.fixed ? 'solid' : 'empty'])),
       cylAct: {},                 // id -> concentration ref {A per mL, t}
@@ -225,11 +225,11 @@
     if (S.syr.A && S.syr.A.gone) out.push({ key: 'resA', label: 'Dose A syringe (residual)' });
     if (S.syr.B && S.syr.B.gone) out.push({ key: 'resB', label: 'Dose B syringe (residual)' });
     if (S.dil) out.push({ key: 'dil', label: 'Dilution vial' });
-    out.push({ key: 'stock', label: 'F-18 stock vial' });
+    out.push({ key: 'stock', label: NUC().stock });
     return out;
   }
   function label(k) {
-    return { A: 'Dose A syringe', B: 'Dose B syringe', TD1: 'Test Dose 1 (bag)', TD2: 'Test Dose 2 (phantom)', resA: 'Dose A syringe (residual)', resB: 'Dose B syringe (residual)', dil: 'Dilution vial', stock: 'F-18 stock vial' }[k] || k;
+    return { A: 'Dose A syringe', B: 'Dose B syringe', TD1: 'Test Dose 1 (bag)', TD2: 'Test Dose 2 (phantom)', resA: 'Dose A syringe (residual)', resB: 'Dose B syringe (residual)', dil: 'Dilution vial', stock: NUC().stock }[k] || k;
   }
   function trueAct(k, t) {
     if (k === 'stock') return actAt(S.stock.act, t);
@@ -243,8 +243,8 @@
   function reading() {
     const k = S.cal.item;
     const bkg = S.cal.bkgDone ? 0 : 0.0004 + 0.0011;
-    if (!k) return bkg * (DIAL['F-18'] / DIAL[S.cal.setting]);
-    const A = trueAct(k, S.t) * S.cal.bias * (DIAL['F-18'] / DIAL[S.cal.setting]);
+    if (!k) return bkg * (DIAL[NUC().id] / DIAL[S.cal.setting]);
+    const A = trueAct(k, S.t) * S.cal.bias * (DIAL[NUC().id] / DIAL[S.cal.setting]);
     return A * (1 + gauss() * 0.002) + bkg;
   }
   function record() {
@@ -257,13 +257,13 @@
     tick(0.5);
     let msg = 'Recorded ' + label(k) + ': ' + fmtAct(val) + ' at ' + fmtTime(S.t) + '.';
     let ok = true;
-    if (S.cal.setting !== 'F-18') { ok = false; msg += ' The calibrator is on ' + S.cal.setting + '!'; }
+    if (S.cal.setting !== NUC().id) { ok = false; msg += ' The calibrator is on ' + S.cal.setting + '!'; }
     if (!S.cal.bkgDone) ok = false;
     if ((k === 'A' || k === 'B') && S.row) {
       const tgt = S.row[k], dev = (val / tgt - 1) * 100;
       const inTol = Math.abs(dev) <= 10;
       msg += ' Target ' + tgt.toFixed(2) + ' mCi, ' + (dev >= 0 ? '+' : '') + dev.toFixed(1) + '%.' + (inTol ? ' Within 10%.' : ' Outside 10%: adjust and re-assay.');
-      if (inTol && S.cal.setting === 'F-18') complete(id);
+      if (inTol && S.cal.setting === NUC().id) complete(id);
       log(id, 'Assayed Dose ' + k + ': ' + fmtAct(val) + ' (' + (dev >= 0 ? '+' : '') + dev.toFixed(1) + '%) on ' + S.cal.setting + '.', ok && inTol);
     } else {
       if (isTD && S.rec.TD1 && S.rec.TD2) complete('assayTD');
@@ -451,8 +451,9 @@
     if (+f.weight !== 70) issues.push('Enter 70 kg for the phantom.');
     if (S.row && Math.abs(+f.activity - S.row.pt) > 0.01) issues.push('Enter the administered activity from the ACR table row (' + S.row.pt + ' mCi).');
     if (!f.time) issues.push('Enter the assay time.');
+    if ((f.nuc || 'F-18') !== NUC().id) issues.push('Set the console nuclide to ' + NUC().id + '.');
     complete('console');
-    log('console', 'Entered console data: ' + f.activity + ' mCi at ' + f.time + ', residual ' + f.residual + ' mCi, ' + f.weight + ' kg, zoom ' + f.zoom + ', protocol ' + f.protocol + '.', issues.length === 0);
+    log('console', 'Entered console data: ' + f.activity + ' mCi at ' + f.time + ', residual ' + f.residual + ' mCi, ' + f.weight + ' kg, zoom ' + f.zoom + ', protocol ' + f.protocol + ', nuclide ' + (f.nuc || 'F-18') + '.', issues.length === 0);
     return res(true, issues.length ? 'Saved, with problems a reviewer would flag: ' + issues.join(' ') : 'Console data saved.');
   }
   function parseHM(hm) {
@@ -483,8 +484,10 @@
     // what the scanner believes was injected, decayed to scan time
     const tEnt = parseHM(S.con.time) || S.rec.B.t;
     const scannerT = t + (f.clock ? 6 * MIN : 0);
-    const Aent = (+S.con.activity - (+S.con.residual || 0)) * decay((scannerT - tEnt) / MIN);
-    const suvK = WEIGHT_G / Aent;              // SUV = conc (mCi/mL) * suvK
+    const conNuc = S.con.nuc || 'F-18', PN = window.PetNuc;
+    const Aent = (+S.con.activity - (+S.con.residual || 0)) * PN.decayWith(conNuc, (scannerT - tEnt) / MIN);
+    const suvK = WEIGHT_G / Aent * (NUC().br / PN.NUCS[conNuc].br);   // SUV = conc (mCi/mL) * suvK; wrong console nuclide = wrong branching and decay
+    const gaRC = NUC().id === 'Ga-68' ? { c8: 0.74, c12: 0.85, c16: 0.93, c25: 0.98 } : {};
     // true concentrations
     let bg = phConc(t);
     const mixBad = 1 - mixFactor(S.ph.mixes + S.ph.mixes2, 6);
@@ -497,7 +500,7 @@
     CYL.forEach(c => {
       const st = S.cyl[c.id];
       let v;
-      if (st === 'hot') v = actAt(S.cylAct[c.id], t) * suvK * (RC[c.id] || 1) * blur * plate * (1.08 + Math.abs(gauss()) * 0.04);
+      if (st === 'hot') v = actAt(S.cylAct[c.id], t) * suvK * (RC[c.id] || 1) * (gaRC[c.id] || 1) * blur * plate * (1.08 + Math.abs(gauss()) * 0.04);
       else if (st === 'cold') v = bgMean * 0.12;
       else if (st === 'solid') v = bgMean * 0.08;
       else v = bgMean * 0.05;  // air / empty
@@ -523,7 +526,7 @@
     const tol = k => S.rec[k] && S.row && Math.abs(S.rec[k].val / S.row[k] - 1) <= 0.1;
     const cats = [
       cat('Calculations and planning', 25, [d.row && !bad('row'), d.qc, d.bkg, S.scan && S.scan.delay >= 30 && S.scan.delay <= 90]),
-      cat('Dose handling', 20, [tol('A'), tol('B'), !L.some(e => /on Tc-99m|on Ga-68|on I-131/.test(e.text)), !!(S.rec.resA && S.rec.resB), !bad('drawA') && !bad('drawB')]),
+      cat('Dose handling', 20, [tol('A'), tol('B'), !L.some(e => / on (Tc-99m|Ga-68|I-131|F-18)\./.test(e.text) && !e.text.includes(' on ' + NUC().id + '.')), !!(S.rec.resA && S.rec.resB), !bad('drawA') && !bad('drawB')]),
       cat('Filling and mixing', 20, [S.flushA >= 3, S.bag.mixes >= 5, CYL.every(c => c.fixed || S.cyl[c.id] === c.want || (c.want === 'air' && S.cyl[c.id] === 'empty')), S.ph.mixes >= 6, S.ph.td2Back, S.ph.topped, S.ph.teflon]),
       cat('Positioning', 15, [S.room.orient === 'side', !(S.room.plate && S.room.z < 15), Math.abs(tilt()) <= 0.5, !!(S.room.landmark && Math.abs(S.room.landmark.lateral) <= 0.5 && Math.abs(S.room.landmark.vertical) <= 0.5 && Math.abs(S.room.landmark.axial) <= 1)]),
       cat('Console and protocol', 10, [!bad('console')]),
@@ -551,13 +554,15 @@
       if (S.bag.mixes < 5) out.push(['mixBag', 'The bag was not mixed well before filling the cylinders.']);
       if (S.flushA < 3) out.push(['flushA', 'The Dose A syringe was not flushed, so part of Dose A never reached the bag.']);
     }
+    if (S.con && (S.con.nuc || 'F-18') !== NUC().id) out.push(['console', 'The console nuclide was ' + (S.con.nuc || 'F-18') + ' but the phantom holds ' + NUC().id + '. The scanner used the wrong half-life and branching fraction, so every SUV is off.']);
+    if (NUC().id === 'Ga-68') out.push(['scan', 'Ga-68 run: the longer positron range lowers small-cylinder recovery, and ACR limits are written for F-18. Treat this run as practice.']);
     if (S.faults.clock && r.pass.bg) out.push(['console', 'The scanner clock runs 6 min ahead of the dose calibrator. That shifted every SUV by about 4% here; sync clocks before phantom work.']);
     if (r.artifacts.air) out.push(['topoff', 'An air bubble shows at the top of the phantom: the air space was not topped off.']);
     if (r.artifacts.plate) out.push(['place', 'The phantom sat over the metal plate, which lowered values in the posterior part of the image.']);
     if (r.artifacts.tilt > 0.5) out.push(['level', 'The phantom was ' + r.artifacts.tilt.toFixed(1) + '\u00b0 off level, which blurs the cylinders along the axis.']);
     if (S.ph.td2Out && !S.ph.td2Back) out.push(['retTD2', 'Test Dose 2 was never returned, so 50-60 mL of background activity is missing.']);
     if (S.scan && (S.scan.delay < 30 || S.scan.delay > 90)) out.push(['scan', 'The scan started ' + S.scan.delay.toFixed(0) + ' min after the Dose A assay; ACR allows 60 \u00b1 30 min.']);
-    if (S.cal.setting !== 'F-18' || S.log.some(e => /on Tc-99m/.test(e.text))) out.push(['assayA', 'At least one assay was made on the wrong nuclide setting. Always check the setting before you measure.']);
+    if (S.cal.setting !== NUC().id || S.log.some(e => /on Tc-99m/.test(e.text))) out.push(['assayA', 'At least one assay was made on the wrong nuclide setting. Always check the setting before you measure.']);
     return out;
   }
 
@@ -566,7 +571,8 @@
 
   root.ACR = {
     id: 'acr', name: 'ACR PET phantom', DOSES: [['A', 'Dose A', 'drawA', 1], ['B', 'Dose B', 'drawB', 1]], ORIENTS: [['side', 'On its side'], ['upright', 'Standing upright']],
-    get S() { return S; }, ROWS, CYL, RODS, ROD_D, FWHM_MM, STEPS, FAULTS, DIAL, V_BG, HL_F18, R, PH_LEN,
+    get S() { return S; }, get FWHM_MM() { return FWHM_MM + NUC().extraFwhm; }, get HL_F18() { return NUC().hl; }, NUCS: ['F-18', 'Ga-68'],
+    ROWS, CYL, RODS, ROD_D, STEPS, FAULTS, DIAL, V_BG, R, PH_LEN,
     reset, setRng, tick, now, fmtTime, fmtClock, fmtAct, nextStep, gate,
     doQC, doBkg, chooseRow, makeDilution, draw, adjust, items, label, setSetting, place, reading, record,
     injectA, flushA, mixBag, drawTD1, fillCyl, fillWater, checkTeflon, fastenFaceplate, injectB, mixPhantom, drawTD2, returnTD2, topOff,

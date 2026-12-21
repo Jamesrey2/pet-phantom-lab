@@ -5,7 +5,7 @@
 
   function shared(K) {
     const { A, esc, hm } = K;
-    const calc = () => '<div class="box" style="margin-top:14px"><h3>Decay calculator (F-18, T\u00bd 109.77 min)</h3><div class="formrow">' +
+    const calc = () => '<div class="box" style="margin-top:14px"><h3>Decay calculator (' + window.PetNuc.id + ', T\u00bd ' + window.PetNuc.cur.hl.toFixed(2) + ' min)</h3><div class="formrow">' +
       '<label class="field">Activity (mCi)<input id="dcA" type="number" step="0.001"></label>' +
       '<label class="field">From (HH:MM)<input id="dcF" value="' + hm(A.S.t) + '"></label>' +
       '<label class="field">To (HH:MM)<input id="dcT" value="' + hm(A.S.slot) + '"></label>' +
@@ -17,7 +17,7 @@
       let h = '<div class="grid2" style="margin-top:14px"><div class="box"><h3>Score</h3><div class="score">' + sc.total + '/100 ' + pill(sc.pass) + '</div><div class="bars">' +
         sc.cats.map(c => '<div class="bar"><span>' + esc(c.name) + '</span><span class="b"><i style="width:' + (100 * c.pts / c.w) + '%"></i></span><span class="num">' + c.pts + '/' + c.w + '</span></div>').join('') + '</div>' +
         (sc.critical.length ? '<p class="note" style="color:var(--fail)">Critical: ' + sc.critical.map(esc).join(' ') + '</p>' : '') + '</div>';
-      const tabOf = { Plan: 'plan', 'Hot lab': 'hot', Calibrator: 'cal', Fill: 'fill', Scanner: 'scan' };
+      const tabOf = { Plan: 'plan', 'Hot lab': 'hot', Calibrator: 'cal', Fill: 'fill', Scanner: 'scan', Results: 'res' };
       h += '<div class="box"><h3>Debrief</h3>' + (db.length ? '<ul class="note">' + db.map(d => {
         const st = A.STEPS.find(x => x[0] === d[0]);
         return '<li>' + esc(d[1]) + (st ? ' <button class="link" data-go="' + tabOf[st[1]] + '">Step: ' + esc(st[2]) + '</button>' : '') + '</li>';
@@ -55,6 +55,7 @@
     }
     return { calc, pill, scoreBox, row, recv, logHTML, btn, blurNoise, paint };
   }
+  window.PetScenShared = shared;
 
   /* ================= Hoffman ================= */
   reg.hoffman = function (K) {
@@ -67,7 +68,7 @@
       const need = 0.6 / Math.pow(0.5, (s.slot - s.t) / 60e3 / A.HL_F18);
       h += '<div class="grid2"><div class="box"><h3>Today\u2019s job</h3><p class="note">Prepare the Hoffman 3D brain phantom (about 1.2 L, one fillable chamber; the plates give a 4:1 gray-to-white pattern). The scanner is booked at <b>' + hm(s.slot) + '</b>. Aim for about <b>0.6 mCi of F-18 in the phantom at scan start</b>.</p>' +
         '<p class="note">Site rules: distilled water, no wetting agent. Bubbles come out by agitation only.</p>' +
-        '<p class="note">F-18 stock vial: <b>' + s.stock.label + ' mCi/mL</b> in 1.0 mL, calibrated ' + hm(s.t0) + '.</p>' +
+        '<p class="note">' + window.PetNuc.cur.stock + ': <b>' + s.stock.label + ' mCi/mL</b> in ' + window.PetNuc.cur.vol.toFixed(1) + ' mL, calibrated ' + hm(s.t0) + '.</p>' +
         '<div class="row"><button class="btn" data-a="qc">Check dose calibrator QC</button><button class="btn" data-go="cal">Set background at the calibrator</button></div></div>' +
         '<div class="box"><h3>Activity planning</h3><table class="sheet">' + U.row('Wanted at ' + hm(s.slot), '0.600 mCi') + U.row('Time until scan', ((s.slot - s.t) / 60e3).toFixed(0) + ' min') +
         (s.mode === 'guided' ? U.row('Needed if assayed now', need.toFixed(3) + ' mCi') : '') + '</table><p class="note">Draw a little more than you need if you will assay a few minutes later; the dose calibrator checks you against the decay-corrected target at the moment you record.</p></div></div>';
@@ -206,7 +207,7 @@
       let h = hintFor('plan');
       h += '<div class="grid2"><div class="box"><h3>Today\u2019s job</h3><p class="note">NEMA NU 2-2024 image quality test with the IEC body phantom. Scan planned for <b>' + hm(s.slot) + '</b>. Background <b>5.3 kBq/mL</b> (0.143 \u00b5Ci/mL) at scan start; spheres at 4:1 (8:1 optional). This site does not use the scatter phantom or line source.</p>' +
         '<p class="note">Make the sphere solution in a 100 mL container. Nominal background volume is 9.4 L; weigh the filled phantom for the real value.</p>' +
-        '<p class="note">F-18 stock vial: <b>' + s.stock.label + ' mCi/mL</b> in 1.0 mL, calibrated ' + hm(s.t0) + '.</p>' +
+        '<p class="note">' + window.PetNuc.cur.stock + ': <b>' + s.stock.label + ' mCi/mL</b> in ' + window.PetNuc.cur.vol.toFixed(1) + ' mL, calibrated ' + hm(s.t0) + '.</p>' +
         '<div class="row"><button class="btn" data-a="qc">Check dose calibrator QC</button><button class="btn" data-go="cal">Set background at the calibrator</button></div></div>' +
         '<div class="box"><h3>Plan the activities</h3><div class="formrow"><label class="field">Sphere : background<select id="nRatio"><option value="4">4 : 1</option><option value="8">8 : 1</option></select></label><button class="btn primary" data-a="nPlan">Set plan</button></div>' +
         '<table class="sheet">' + U.row('Background at scan', (n.BG_MCI_ML * 1000).toFixed(4) + ' \u00b5Ci/mL') +
@@ -265,12 +266,13 @@
       return '<div class="console"><h3>Acquisition console</h3><div class="formrow">' +
         '<label class="field">Protocol<select id="cProt" style="width:auto"><option value="nema">NEMA image quality</option><option value="wb">Whole body FDG</option></select></label>' +
         '<label class="field">Time per bed (min)<input id="cBed" type="number" step="0.5" value="' + (c.bed || '') + '"></label>' +
+        '<label class="field">Nuclide<select id="cNuc">' + ['F-18', 'Ga-68'].map(n => '<option' + ((c.nuc || 'F-18') === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
         '<label class="field">Background activity (' + window.PetUnits.cu + ')<input id="cA" type="number" step="0.001" value="' + window.PetUnits.showAct(c.activity || '') + '"></label>' +
         '<label class="field">Assay time (HH:MM)<input id="cT" value="' + (c.time || '') + '"></label>' +
         '<button class="btn" data-a="console">Save</button></div><p class="note">Time per bed follows your protocol or the NU 2 timing; the simulator does not score it.</p>' +
         '<div class="row"><button class="btn primary" data-a="acquire">Scout, CT and PET: acquire</button><span class="note">Planned ' + hm(s.slot) + ' (' + (d >= 0 ? d.toFixed(0) + ' min ago' : (-d).toFixed(0) + ' min from now') + ').</span></div></div>';
     }
-    const consoleRead = () => ({ protocol: num('cProt'), bed: num('cBed'), activity: window.PetUnits.inAct(num('cA')), time: num('cT') });
+    const consoleRead = () => ({ nuc: num('cNuc'), protocol: num('cProt'), bed: num('cBed'), activity: window.PetUnits.inAct(num('cA')), time: num('cT') });
     function res() {
       const s = A.S, r = s.result, n = N_();
       if (!r) return '<p class="empty">No scan yet. Acquire in the scanner room to see images and your score.</p>';
@@ -279,6 +281,7 @@
         n.SPH.map(sp => '<tr><td>' + sp.d + ' mm</td><td class="num">' + (isNaN(r.q[sp.id]) ? '\u2014' : r.q[sp.id].toFixed(1) + '%') + '</td><td class="num">' + r.bv[sp.id].toFixed(1) + '%</td></tr>').join('') + '</table>' +
         '<table class="tbl" style="margin-top:10px"><tr><th>Check</th><th>Value</th><th></th></tr>' +
         '<tr><td>Background at scan start</td><td class="num">' + r.cbKBq.toFixed(2) + ' kBq/mL</td><td>' + U.pill(r.pass.bg) + '</td></tr>' +
+        '<tr><td>Background reported by the scanner</td><td class="num">' + r.cbRep.toFixed(2) + ' kBq/mL</td><td>' + U.pill(Math.abs(r.cbRep / r.cbKBq - 1) < 0.02) + '</td></tr>' +
         '<tr><td>Actual sphere : background</td><td class="num">' + r.aMean.toFixed(2) + ' : 1</td><td>' + U.pill(r.pass.ratio) + '</td></tr>' +
         '<tr><td>Lung residual error</td><td class="num">' + r.lung.toFixed(1) + '%</td><td>' + U.pill(r.pass.lung) + '</td></tr>' +
         '<tr><td>Air in spheres</td><td class="num">' + (r.sphBubbles.length ? r.sphBubbles.join(', ') + ' mm' : 'none') + '</td><td>' + U.pill(r.pass.bubbles) + '</td></tr>' +

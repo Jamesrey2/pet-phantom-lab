@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   window.SCEN = window.ACR;
-  const MODS = { acr: window.ACR, hoffman: window.HOFFMAN, nema: window.NEMA };
+  const MODS = { acr: window.ACR, hoffman: window.HOFFMAN, nema: window.NEMA, xcal: window.XCAL, geqc: window.GEQC, align: window.ALIGN };
   const A = new Proxy({}, { get: (_, k) => window.SCEN[k] });
   const SND = window.LabSound || {};
   const $ = s => document.querySelector(s);
@@ -12,7 +12,7 @@
   const TABS = [
     ['plan', 'Plan'], ['hot', 'Hot lab'], ['cal', 'Dose calibrator'], ['fill', 'Fill station'], ['scan', 'Scanner room'], ['res', 'Results']
   ];
-  const STEP_TAB = { Plan: 'plan', 'Hot lab': 'hot', Calibrator: 'cal', Fill: 'fill', Scanner: 'scan' };
+  const STEP_TAB = { Plan: 'plan', 'Hot lab': 'hot', Calibrator: 'cal', Fill: 'fill', Scanner: 'scan', Results: 'res' };
   let tab = 'plan', flash = null, faultsNext = {}, cylPick = null, scannerMounted = false, fillView = 'face', slice = 'cyl';
 
   /* ---------- helpers ---------- */
@@ -36,6 +36,8 @@
   /* ---------- header ---------- */
   function header() {
     $('#clock').textContent = A.fmtClock(S().t);
+    const nucs = A.NUCS || ['F-18'];
+    $('#nucWrap').style.display = nucs.length < 2 ? 'none' : ''; $('#nuc').value = window.PetNuc.id;
     $('#skips').innerHTML = [1, 5, 15].map(m => '<button data-wait="' + m + '" title="Let the lab clock run ' + m + ' min">+' + m + ' min</button>').join('');
     document.querySelectorAll('#modeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === S().mode)));
   }
@@ -87,12 +89,12 @@
     const right = A.ROWS.find(x => x.pt >= s.siteDose);
     let h = hintFor('plan');
     h += '<div class="grid2"><div class="box"><h3>Today\u2019s job</h3><p class="note">Prepare the ACR PET phantom for accreditation testing. Your site\u2019s usual adult whole-body FDG dose is <b>' + s.siteDose + ' mCi</b>.</p>' +
-      '<p class="note">F-18 stock vial: <b>' + s.stock.label + ' mCi/mL</b> in 1.0 mL, calibrated ' + hm(s.t0) + '. Scan 1 hour after you assay Dose A (\u00b1 30 min).</p>' +
+      '<p class="note">' + window.PetNuc.cur.stock + ': <b>' + s.stock.label + ' mCi/mL</b> in ' + window.PetNuc.cur.vol.toFixed(1) + ' mL, calibrated ' + hm(s.t0) + '. Scan 1 hour after you assay Dose A (\u00b1 30 min).</p>' +
       '<div class="row"><button class="btn" data-a="qc">Check dose calibrator QC</button><button class="btn" data-go="cal">Set background at the calibrator</button></div></div>';
     h += '<div class="box"><h3>ACR dose table (mCi)</h3><p class="note">Pick the row for your usual dose. If it falls between rows, use the higher row.</p><table class="tbl acrtbl"><tr><th>Patient dose</th><th>Dose A (cylinders)</th><th>Dose B (background)</th></tr>' +
       A.ROWS.map(r => '<tr data-row="' + r.pt + '" class="' + (s.row && s.row.pt === r.pt ? 'sel' : '') + '"><td>' + r.pt + '</td><td>' + r.A.toFixed(2) + '</td><td>' + r.B.toFixed(2) + '</td></tr>').join('') + '</table>' +
       (s.mode === 'guided' && !s.row ? '<p class="note">Hint: ' + s.siteDose + ' mCi falls ' + (right.pt === s.siteDose ? 'exactly on' : 'below') + ' the ' + right.pt + ' mCi row.</p>' : '') + '</div></div>';
-    h += '<div class="box" style="margin-top:14px"><h3>Decay calculator (F-18, T\u00bd 109.77 min)</h3><div class="formrow">' +
+    h += '<div class="box" style="margin-top:14px"><h3>Decay calculator (' + window.PetNuc.id + ', T\u00bd ' + window.PetNuc.cur.hl.toFixed(2) + ' min)</h3><div class="formrow">' +
       '<label class="field">Activity (mCi)<input id="dcA" type="number" step="0.01" value="' + s.stock.label + '"></label>' +
       '<label class="field">From (HH:MM)<input id="dcF" value="' + hm(s.t0) + '"></label>' +
       '<label class="field">To (HH:MM)<input id="dcT" value="' + hm(s.t) + '"></label>' +
@@ -106,8 +108,8 @@
     const cNow = A.stockConc();
     const show = s.mode === 'guided';
     let h = hintFor('hot');
-    h += '<div class="vial">' + vialSVG('F-18 stock', s.stock.vol, 1, '#ffb347') +
-      '<figure><b>F-18 stock vial</b>Label ' + s.stock.label + ' mCi/mL at ' + hm(s.t0) + '<br>' + s.stock.vol.toFixed(2) + ' mL left' + (show ? '<br>Now about ' + cNow.toFixed(1) + ' mCi/mL by label' : '') + '</figure>';
+    h += '<div class="vial">' + vialSVG(window.PetNuc.cur.stock, s.stock.vol, 1, '#ffb347') +
+      '<figure><b>' + window.PetNuc.cur.stock + '</b>Label ' + s.stock.label + ' mCi/mL at ' + hm(s.t0) + '<br>' + s.stock.vol.toFixed(2) + ' mL left' + (show ? '<br>Now about ' + cNow.toFixed(1) + ' mCi/mL by label' : '') + '</figure>';
     if (s.dil) {
       const est = s.dil.act ? null : null; void est;
       h += vialSVG('Dilution', s.dil.vol, 10, '#ffd38a') + '<figure><b>Dilution vial</b>' + s.dil.vol.toFixed(2) + ' mL' + (show ? '<br>About ' + (s.dil.act.A * Math.pow(0.5, (s.t - s.dil.act.t) / 60e3 / A.HL_F18) / s.dil.vol).toFixed(3) + ' mCi/mL' : '<br>Assay it to know its concentration') + '</figure>';
@@ -156,7 +158,7 @@
       A.items().map(it => '<button class="btn" data-cham="' + it.key + '" aria-pressed="' + (s.cal.item === it.key) + '">' + esc(it.label) + '</button>').join('') + '</div>' +
       '<h3 class="sec">Recorded assays</h3><table class="tbl"><tr><th>Item</th><th>Reading</th><th>Time</th><th>Setting</th></tr>' +
       (Object.keys(s.rec).length ? Object.keys(s.rec).map(k => '<tr><td>' + esc(A.label(k)) + '</td><td class="num">' + A.fmtAct(s.rec[k].val) + '</td><td class="num">' + hm(s.rec[k].t) + '</td><td>' + esc(s.rec[k].setting) + '</td></tr>').join('') : '<tr><td colspan="4" class="empty">None yet.</td></tr>') +
-      '</table><p class="note">The ACR page notes you may take the 50/60 mL test-dose syringes out of their plastic holder for the reading; only their ratio matters.</p></div></div>';
+      '</table>' + (A.id === 'acr' ? '<p class="note">The ACR page notes you may take the 50/60 mL test-dose syringes out of their plastic holder for the reading; only their ratio matters.</p>' : '') + '</div></div>';
     return h;
   }
   function readout() {
@@ -256,6 +258,7 @@
     const since = s.rec.A ? ((s.t - s.rec.A.t) / 60e3) : null;
     return '<div class="console"><h3>Acquisition console</h3><div class="formrow">' +
       '<label class="field">Protocol<select id="cProt"><option value="wb">Whole body FDG (routine)</option><option value="brain">Brain</option><option value="cardiac">Cardiac</option></select></label>' +
+      '<label class="field">Nuclide<select id="cNuc">' + ['F-18', 'Ga-68'].map(n => '<option' + ((c.nuc || 'F-18') === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
       '<label class="field">Zoom<input id="cZoom" type="number" step="0.1" value="' + (c.zoom || 1) + '"></label>' +
       '<label class="field">Weight (kg)<input id="cW" type="number" value="' + (c.weight || '') + '"></label>' +
       '<label class="field">Administered activity (' + window.PetUnits.cu + ')<input id="cA" type="number" step="0.01" value="' + window.PetUnits.showAct(c.activity || '') + '"></label>' +
@@ -360,14 +363,15 @@
   /* ---------- scenario registry ---------- */
   const ACR_UI = {
     plan, fill, res: results, sheet, drawImage, consoleHTML: acrConsole,
-    consoleRead: () => ({ protocol: num('cProt'), zoom: num('cZoom'), weight: num('cW'), activity: window.PetUnits.inAct(num('cA')), time: num('cT'), residual: window.PetUnits.inAct(num('cR')) })
+    consoleRead: () => ({ nuc: num('cNuc'), protocol: num('cProt'), zoom: num('cZoom'), weight: num('cW'), activity: window.PetUnits.inAct(num('cA')), time: num('cT'), residual: window.PetUnits.inAct(num('cR')) })
   };
   const KIT = { A, S, esc, hm, hintFor, act: (r, snd2) => act(r, snd2), num: id => num(id), shake: sel => shake(sel), vialSVG, syringeSVG, render: () => render(), go: t => { tab = t; render(); }, snd };
   const UIS = { acr: ACR_UI };
   Object.keys(window.PetScenUI || {}).forEach(k => { UIS[k] = window.PetScenUI[k](KIT); });
   function SUI() { return UIS[A.id || 'acr'] || ACR_UI; }
   function switchScenario(id) {
-    window.SCEN = MODS[id]; const mode = S() ? S().mode : 'guided';
+    window.SCEN = MODS[id];
+    if (!(A.NUCS || ['F-18']).includes(window.PetNuc.id)) window.PetNuc.set('F-18'); const mode = S() ? S().mode : 'guided';
     A.reset({ mode }); tab = 'plan'; flash = { ok: true, msg: 'Switched to the ' + (A.name || 'ACR PET phantom') + ' scenario.' }; cylPick = null;
     render();
   }
@@ -377,7 +381,10 @@
     header(); steps(); SUI().sheet();
     $('.steps h2').textContent = A.name ? A.name + ' procedure' : 'ACR procedure';
     const ft = document.querySelector('.foot'); if (ft) { if (!ft.dataset.acr) ft.dataset.acr = ft.textContent.trim(); ft.textContent = A.FOOT || ft.dataset.acr; }
-    $('#tabs').innerHTML = TABS.map(t => '<button class="tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('');
+    const tabsNow = TABS.filter(t => !A.TABS || A.TABS.includes(t[0]));
+    if (!tabsNow.some(t => t[0] === tab)) tab = 'plan';
+    $('#sheetTitle').textContent = A.SHEET || 'Phantom dilution worksheet';
+    $('#tabs').innerHTML = tabsNow.map(t => '<button class="tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (t[0] === tab) + '">' + t[1] + '</button>').join('');
     const f = $('#flash');
     if (flash && flash.msg) { f.hidden = false; f.className = 'flash ' + (flash.ok ? 'ok' : 'no'); f.textContent = flash.msg; } else f.hidden = true;
     if (tab !== 'scan' && scannerMounted) { window.PetScanner.unmount(); scannerMounted = false; }
@@ -480,6 +487,10 @@
 
   /* header controls */
   $('#scenario').addEventListener('change', e => switchScenario(e.target.value));
+  $('#nuc').addEventListener('change', e => {
+    window.PetNuc.set(e.target.value); const mode = S().mode;
+    A.reset({ mode }); tab = 'plan'; flash = { ok: true, msg: 'New run with ' + window.PetNuc.id + '. Half-life ' + window.PetNuc.cur.hl.toFixed(2) + ' min; the dose calibrator setting and console nuclide must match.' }; render();
+  });
   $('#modeSeg').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.mode === S().mode) return;

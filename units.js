@@ -20,3 +20,27 @@
     showAct: mCi => { if (mCi === '' || mCi == null) return ''; if (!si) return mCi; const v = parseFloat(mCi); return isNaN(v) ? mCi : +(v * 37).toPrecision(6); }
   };
 })();
+
+/* Nuclide for the run. F-18 by default; ACR, NEMA and cross-calibration can also run with Ga-68.
+   br = positron branching fraction, extraFwhm = added blur (mm) from positron range in this simulator. */
+(function () {
+  const NUCS = {
+    'F-18': { id: 'F-18', hl: 109.771, br: 0.9673, extraFwhm: 0, stock: 'F-18 stock vial', unit: 'stock vial', conc: [25, 65], vol: 1.0 },
+    'Ga-68': { id: 'Ga-68', hl: 67.71, br: 0.8891, extraFwhm: 1.2, stock: 'Ga-68 eluate vial', unit: 'eluate vial', conc: [10, 18], vol: 2.0 }
+  };
+  let cur = NUCS['F-18'];
+  window.PetNuc = {
+    NUCS,
+    get cur() { return cur; },
+    get id() { return cur.id; },
+    set(id) { cur = NUCS[id] || NUCS['F-18']; },
+    decayWith: (id, dtMin) => Math.pow(0.5, dtMin / (NUCS[id] || cur).hl),
+    /* what the scanner gets wrong when the console nuclide differs from the real one:
+       branching correction and decay correction from assay time to scan time */
+    consoleFactor(conId, dtMin) {
+      const c = NUCS[conId] || cur;
+      if (c === cur) return 1;
+      return (cur.br / c.br) * (Math.pow(0.5, dtMin / cur.hl) / Math.pow(0.5, dtMin / c.hl));
+    }
+  };
+})();

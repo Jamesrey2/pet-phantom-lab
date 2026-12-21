@@ -15,6 +15,8 @@
   });
   const RC = { s10: 0.32, s13: 0.48, s17: 0.62, s22: 0.73, s28: 0.81, s37: 0.87 };
   const BV0 = { s10: 9.5, s13: 7.6, s17: 6.0, s22: 4.8, s28: 3.9, s37: 3.2 };
+  const GA_RC_ = { s10: 0.72, s13: 0.82, s17: 0.89, s22: 0.93, s28: 0.96, s37: 0.97 };
+  const GA_RC = new Proxy({}, { get: (_, k) => window.PetNuc.id === 'Ga-68' ? GA_RC_[k] : 1 });
   const HALF_W = 14.5, HALF_H = 11.05, LEN = 18.0;     // cm; simplified outline, lung insert axis at the origin
 
   const STEPS = [
@@ -53,7 +55,7 @@
 
   const decayTo = (S, tFrom) => Math.pow(0.5, (S.slot - tFrom) / C.MIN / C.HL_F18);
   const api = C.make({
-    id: 'nema', name: 'NEMA IEC body', FOOT: 'NEMA steps follow the NU 2-2024 image quality test with the IEC body phantom (5.3 kBq/mL background, 4:1 or 8:1 spheres), without the scatter phantom or line source. The phantom outline is simplified; contrast, variability, lung residual and the scanner model are simulated. Your vendor specification and your physicist govern acceptance testing. Builds on the dose calibrator lab.', STEPS, FAULTS,
+    id: 'nema', name: 'NEMA IEC body', FOOT: 'NEMA steps follow the NU 2-2024 image quality test with the IEC body phantom (5.3 kBq/mL background, 4:1 or 8:1 spheres), without the scatter phantom or line source. The phantom outline is simplified; contrast, variability, lung residual and the scanner model are simulated. Your vendor specification and your physicist govern acceptance testing. Builds on the dose calibrator lab.', STEPS, FAULTS, NUCS: ['F-18', 'Ga-68'],
     DOSES: [['S', 'Sphere activity', 'drawS', 1], ['B', 'Background activity', 'drawB', 3]],
     init(st, h) {
       st.slot = st.t0 + Math.round(95 + h.rng() * 30) * C.MIN;
@@ -79,6 +81,7 @@
     consoleCheck(S, f) {
       const out = [];
       if (f.protocol !== 'nema') out.push('Use the NEMA image quality protocol.');
+      if ((f.nuc || 'F-18') !== window.PetNuc.id) out.push('Set the console nuclide to ' + window.PetNuc.id + '.');
       if (S.rec.B && Math.abs(+f.activity / S.rec.B.val - 1) > 0.02) out.push('Enter the assayed background activity.');
       if (S.rec.B && f.time !== api.fmtTime(S.rec.B.t)) out.push('Enter the background assay time.');
       return out;
@@ -100,7 +103,7 @@
         const sp = S.sph[s.id];
         const ch = sp.st === 'hot' ? api.actAt(sp.act, t) / (s.vol) * (1 - sp.air) : 0;
         aTrue[s.id] = cb ? ch / cb : 0;
-        const meas = cb + RC[s.id] * blur * (ch - cb) * (1 + api.gauss() * 0.03);
+        const meas = cb + RC[s.id] * (GA_RC[s.id] || 1) * blur * (ch - cb) * (1 + api.gauss() * 0.03);
         const aRef = S.ratio || 4;
         q[s.id] = sp.st === 'hot' ? ((meas / cb) - 1) / (aRef - 1) * 100 : NaN;
         bv[s.id] = BV0[s.id] * Math.sqrt(BG_KBQ / Math.max(0.5, cb * 37000)) * (1 + mixBad * 1.5) * (1 + api.gauss() * 0.05);
@@ -108,7 +111,7 @@
       const lung = { beads: 4.5, water: 22, air: 1.5 }[S.ph.lung] || 20;
       const aMean = SPH.reduce((s, x) => s + (aTrue[x.id] || 0), 0) / 6;
       return {
-        cbKBq: cb * 37000, aTrue, aMean, q, bv, lung: lung * (1 + api.gauss() * 0.08), blur, tilt: tiltDeg,
+        cbKBq: cb * 37000, cbRep: cb * 37000 * (window.PetNuc.cur.br / window.PetNuc.NUCS[(S.con && S.con.nuc) || 'F-18'].br), aTrue, aMean, q, bv, lung: lung * (1 + api.gauss() * 0.08), blur, tilt: tiltDeg,
         sphBubbles: SPH.filter(s => S.sph[s.id].air > 0).map(s => s.d), leak: S.ph.leak,
         pass: { bg: Math.abs(cb * 37000 / BG_KBQ - 1) <= 0.1, ratio: S.ratio && Math.abs(aMean / S.ratio - 1) <= 0.1, bubbles: SPH.every(s => !S.sph[s.id].air), lung: S.ph.lung === 'beads' }
       };
@@ -136,6 +139,8 @@
       if (!S.ph.sealed) out.push(['seal', 'The sphere stems were not sealed, so sphere solution can leak into the background.']);
       if (r.leak) out.push(['seal', 'A worn O-ring leaked sphere solution into the background. Check every stem before closing the phantom.']);
       if (S.ph.lung !== 'beads') out.push(['lung', 'The lung insert should hold low-density material (about 0.3 g/mL) with no activity; lung residual error is ' + r.lung.toFixed(1) + '%.']);
+      if (S.con && (S.con.nuc || 'F-18') !== window.PetNuc.id) out.push(['console', 'The console nuclide was ' + (S.con.nuc || 'F-18') + ' for a ' + window.PetNuc.id + ' phantom, so the scanner reported ' + r.cbRep.toFixed(2) + ' kBq/mL instead of ' + r.cbKBq.toFixed(2) + '.']);
+      if (window.PetNuc.id === 'Ga-68') out.push(['scan', 'Ga-68 run: positron range lowers contrast in the small spheres compared with F-18. NU 2 specifications are written for F-18.']);
       if (!S.done.weigh) out.push(['weigh', 'Without weighing, the background volume is the nominal value, which can be off by 1 to 2%.']);
       if (S.ph.mixes < 6) out.push(['mixB', 'The background was not mixed thoroughly, which raises background variability.']);
       if (r.tilt > 0.5) out.push(['level', 'The phantom was ' + r.tilt.toFixed(1) + '\u00b0 off level, so the spheres are not all in one slice.']);

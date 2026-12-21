@@ -3,11 +3,12 @@
    No DOM access. Each scenario file calls PetCore.make(spec) and adds its own steps. */
 (function (root) {
   'use strict';
-  const MIN = 60e3, HL_F18 = 109.771, TZ = 'America/Phoenix';
+  const MIN = 60e3, TZ = 'America/Phoenix';
+  const NUC = () => window.PetNuc.cur;
   const DIAL = { 'F-18': 450, 'Tc-99m': 80, 'Ga-68': 442, 'I-131': 151 };
   let rng = Math.random;
   const gauss = () => { let u = 0; while (u === 0) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); };
-  const decay = dtMin => Math.pow(0.5, dtMin / HL_F18);
+  const decay = dtMin => Math.pow(0.5, dtMin / NUC().hl);
   const actAt = (x, t) => x ? x.A * decay((t - x.t) / MIN) : 0;
   const add = (x, A, t) => ({ A: actAt(x, t) + A, t });
   const fmtTime = t => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(t);
@@ -26,6 +27,7 @@
     function gate(id) {
       if (S.mode !== 'guided') return null;
       const i = spec.STEPS.findIndex(s => s[0] === id);
+      if (i < 0) return null;
       const missing = spec.STEPS.slice(0, i).find(s => !S.done[s[0]]);
       return missing ? 'Not yet: first ' + missing[2].charAt(0).toLowerCase() + missing[2].slice(1) + '.' : null;
     }
@@ -36,12 +38,12 @@
       const faults = Object.assign({}, opts.faults || {});
       if (mode === 'assessment' && !opts.faults) Object.keys(spec.FAULTS).forEach(k => { if (rng() < 0.35) faults[k] = true; });
       const t0 = Date.parse('2026-12-21T07:30:00-07:00');
-      const stockLabel = +(25 + rng() * 40).toFixed(1);
+      const cr = NUC().conc, stockLabel = +(cr[0] + rng() * (cr[1] - cr[0])).toFixed(1);
       const st = {
-        kind: spec.id, mode, faults, t: t0, t0,
-        stock: { label: stockLabel, vol: 1.0, act: { A: stockLabel * (faults.hotStock ? 1.15 : 1), t: t0 } },
+        kind: spec.id, nuc: NUC().id, mode, faults, t: t0, t0,
+        stock: { label: stockLabel, vol: NUC().vol, act: { A: stockLabel * NUC().vol * (faults.hotStock ? 1.15 : 1), t: t0 } },
         dil: null, syr: {}, rec: {},
-        cal: { setting: faults.calTc ? 'Tc-99m' : 'F-18', item: null, qcDone: !faults.qcDue, bkgDone: false, bias: 1 + gauss() * 0.004 },
+        cal: { setting: faults.calTc ? 'Tc-99m' : NUC().id, item: null, qcDone: !faults.qcDue, bkgDone: false, bias: 1 + gauss() * 0.004 },
         room: { placed: false, orient: null, z: 0, x: 0, h: 0, zTable: null, shim: false, lasers: false, landmark: null, tableSag: faults.tilt ? 1.5 : 0.2, plate: !!faults.plate },
         con: null, scan: null, result: null, done: {}, log: []
       };
@@ -121,7 +123,7 @@
       });
       (spec.extraItems ? spec.extraItems(S) : []).forEach(i => out.push(i));
       if (S.dil) out.push({ key: 'dil', label: 'Dilution vial' });
-      out.push({ key: 'stock', label: 'F-18 stock vial' });
+      out.push({ key: 'stock', label: NUC().stock });
       return out;
     }
     function label(k) { const it = items().find(i => i.key === k); if (it) return it.label; const d = spec.DOSES.find(x => x[0] === k || 'res' + x[0] === k); return d ? d[1] + (k.startsWith('res') ? ' syringe (residual)' : ' syringe') : k; }
@@ -136,7 +138,7 @@
     const place = k => { S.cal.item = k && items().some(i => i.key === k) ? k : null; };
     function reading() {
       const bkg = S.cal.bkgDone ? 0 : 0.0015;
-      const f = DIAL['F-18'] / DIAL[S.cal.setting];
+      const f = DIAL[NUC().id] / DIAL[S.cal.setting];
       if (!S.cal.item) return bkg * f;
       return trueAct(S.cal.item, S.t) * S.cal.bias * f * (1 + gauss() * 0.002) + bkg;
     }
@@ -148,13 +150,13 @@
       S.rec[k] = { val, t: S.t, setting: S.cal.setting };
       tick(0.5);
       let msg = 'Recorded ' + label(k) + ': ' + fmtAct(val) + ' at ' + fmtTime(S.t) + '.';
-      let ok = S.cal.bkgDone && S.cal.setting === 'F-18';
-      if (S.cal.setting !== 'F-18') msg += ' The calibrator is on ' + S.cal.setting + '!';
+      let ok = S.cal.bkgDone && S.cal.setting === NUC().id;
+      if (S.cal.setting !== NUC().id) msg += ' The calibrator is on ' + S.cal.setting + '!';
       const tgt = spec.target ? spec.target(S, k) : null;
       if (tgt) {
         const dev = (val / tgt - 1) * 100, inTol = Math.abs(dev) <= (spec.tolPct || 10);
         msg += ' Target ' + fmtAct(tgt) + ', ' + (dev >= 0 ? '+' : '') + dev.toFixed(1) + '%.' + (inTol ? ' Within ' + (spec.tolPct || 10) + '%.' : ' Outside ' + (spec.tolPct || 10) + '%: adjust and re-assay.');
-        if (inTol && S.cal.setting === 'F-18' && hook) complete(hook);
+        if (inTol && S.cal.setting === NUC().id && hook) complete(hook);
         log(hook || 'cal', 'Assayed ' + label(k) + ': ' + fmtAct(val) + ' (' + (dev >= 0 ? '+' : '') + dev.toFixed(1) + '%) on ' + S.cal.setting + '.', ok && inTol);
       } else {
         if (hook && spec.recordDone && spec.recordDone(S, hook)) complete(hook);
@@ -215,7 +217,7 @@
     }
 
     Object.assign(api, {
-      id: spec.id, name: spec.name, STEPS: spec.STEPS, FAULTS: spec.FAULTS, DOSES: spec.DOSES, FOOT: spec.FOOT, DIAL, HL_F18,
+      id: spec.id, name: spec.name, STEPS: spec.STEPS, FAULTS: spec.FAULTS, DOSES: spec.DOSES, FOOT: spec.FOOT, SHEET: spec.SHEET, NUCS: spec.NUCS || ['F-18'], TABS: spec.TABS, DIAL,
       reset(opts) { S = fresh(opts); return S; }, setRng(f) { rng = f; },
       tick, now: () => S.t, fmtTime, fmtClock, fmtAct, nextStep, gate, log, complete, res, actAt, add, decay, gauss: () => gauss(), rand: () => rng(), parseHM,
       doQC, doBkg, makeDilution, draw, adjust, inject, items, label, setSetting, place, reading, record, trueAct,
@@ -224,9 +226,11 @@
       score: () => spec.score(S, api), debrief: () => spec.debrief(S, api)
     });
     Object.defineProperty(api, 'S', { get: () => S, enumerable: true });
+    Object.defineProperty(api, 'HL_F18', { get: () => NUC().hl, enumerable: true });   // half-life of the run's nuclide (name kept for older callers)
     S = fresh();
     return api;
   }
 
-  root.PetCore = { make, MIN, HL_F18, DIAL };
+  root.PetCore = { make, MIN, DIAL };
+  Object.defineProperty(root.PetCore, 'HL_F18', { get: () => NUC().hl });
 })(window);
