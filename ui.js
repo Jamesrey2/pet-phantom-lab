@@ -150,7 +150,7 @@
       '<div class="lcd-row dim"><span>' + A.fmtClock(s.t) + '</span><span>' + (s.cal.bkgDone ? 'BKG set' : 'BKG not set') + '</span></div>' +
       '<div class="lcd-msg">' + (s.cal.qcDone ? '' : 'Daily constancy due') + '</div></div>' +
       '<div class="keys">' + keys.map(k => '<button class="key nuc" data-set="' + k + '">' + k + '</button>').join('') +
-      '<button class="key fn" data-a="bkg">BKG</button><button class="key fn" data-a="qc">CHECK</button><button class="key fn" data-cham="">EMPTY</button><button class="key fn" data-go="hot">HOT LAB</button>' +
+      '<button class="key fn" data-units="' + (window.PetUnits.si ? 'ci' : 'si') + '" title="Switch display units">' + (window.PetUnits.si ? 'Ci UNITS' : 'Bq UNITS') + '</button><button class="key fn" data-a="bkg">BKG</button><button class="key fn" data-a="qc">CHECK</button><button class="key fn" data-cham="">EMPTY</button><button class="key fn" data-go="hot">HOT LAB</button>' +
       '<button class="key enter" data-a="record">ENTER: record reading</button></div></div>';
     h += '<div><h3 class="sec">Put in the chamber</h3><div class="chamberlist">' +
       A.items().map(it => '<button class="btn" data-cham="' + it.key + '" aria-pressed="' + (s.cal.item === it.key) + '">' + esc(it.label) + '</button>').join('') + '</div>' +
@@ -160,8 +160,7 @@
     return h;
   }
   function readout() {
-    const v = A.reading();
-    return v >= 1 ? [v.toFixed(3), 'mCi'] : [(v * 1000).toFixed(1), '\u00b5Ci'];
+    return window.PetUnits.parts(A.reading());
   }
 
   function fill() {
@@ -259,9 +258,9 @@
       '<label class="field">Protocol<select id="cProt"><option value="wb">Whole body FDG (routine)</option><option value="brain">Brain</option><option value="cardiac">Cardiac</option></select></label>' +
       '<label class="field">Zoom<input id="cZoom" type="number" step="0.1" value="' + (c.zoom || 1) + '"></label>' +
       '<label class="field">Weight (kg)<input id="cW" type="number" value="' + (c.weight || '') + '"></label>' +
-      '<label class="field">Administered activity (mCi)<input id="cA" type="number" step="0.01" value="' + (c.activity || '') + '"></label>' +
+      '<label class="field">Administered activity (' + window.PetUnits.cu + ')<input id="cA" type="number" step="0.01" value="' + window.PetUnits.showAct(c.activity || '') + '"></label>' +
       '<label class="field">Assay time (HH:MM)<input id="cT" value="' + (c.time || '') + '"></label>' +
-      '<label class="field">Residual (mCi)<input id="cR" type="number" step="0.001" value="' + (c.residual != null ? c.residual : '') + '"></label>' +
+      '<label class="field">Residual (' + window.PetUnits.cu + ')<input id="cR" type="number" step="0.001" value="' + (c.residual != null ? window.PetUnits.showAct(c.residual) : '') + '"></label>' +
       '<button class="btn" data-a="console">Save</button></div>' +
       '<p class="note">ACR asks for the administered activity from the dose table, the assay time, the residual, and 70 kg (verify which time and residual your site enters).</p>' +
       '<div class="row"><button class="btn primary" data-a="acquire">Scout, CT and PET: acquire</button><span class="note">' + (since != null ? since.toFixed(0) + ' min since the Dose A assay (target 60, window 30\u201390).' : 'No Dose A assay recorded yet.') + '</span></div></div>';
@@ -361,7 +360,7 @@
   /* ---------- scenario registry ---------- */
   const ACR_UI = {
     plan, fill, res: results, sheet, drawImage, consoleHTML: acrConsole,
-    consoleRead: () => ({ protocol: num('cProt'), zoom: num('cZoom'), weight: num('cW'), activity: num('cA'), time: num('cT'), residual: num('cR') })
+    consoleRead: () => ({ protocol: num('cProt'), zoom: num('cZoom'), weight: num('cW'), activity: window.PetUnits.inAct(num('cA')), time: num('cT'), residual: window.PetUnits.inAct(num('cR')) })
   };
   const KIT = { A, S, esc, hm, hintFor, act: (r, snd2) => act(r, snd2), num: id => num(id), shake: sel => shake(sel), vialSVG, syringeSVG, render: () => render(), go: t => { tab = t; render(); }, snd };
   const UIS = { acr: ACR_UI };
@@ -401,6 +400,7 @@
   document.addEventListener('click', e => {
     const t = e.target.closest('button, [data-row], [data-cylid]'); if (!t) return;
     const d = t.dataset;
+    if (d.units) { window.PetUnits.set(d.units); snd('tap'); render(); return; }
     if (d.tab) { tab = d.tab; flash = null; cylPick = null; snd('tap'); render(); return; }
     if (d.go) { tab = d.go; flash = null; render(); return; }
     if (d.wait) { A.tick(+d.wait); snd('key'); render(); return; }

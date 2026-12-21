@@ -12,7 +12,7 @@
   const add = (x, A, t) => ({ A: actAt(x, t) + A, t });
   const fmtTime = t => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(t);
   const fmtClock = t => new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(t);
-  const fmtAct = mCi => mCi >= 1 ? mCi.toFixed(3) + ' mCi' : (mCi * 1000).toFixed(1) + ' \u00b5Ci';
+  const fmtAct = mCi => window.PetUnits.fmt(mCi);
   const parseHM = hm => { const m = /^(\d{1,2}):(\d{2})$/.exec(hm || ''); return m ? Date.parse('2026-12-21T' + m[1].padStart(2, '0') + ':' + m[2] + ':00-07:00') : null; };
 
   function make(spec) {

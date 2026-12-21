@@ -24,6 +24,9 @@ Pick the phantom in the header: ACR PET phantom, Hoffman 3D brain, or NEMA IEC b
 - Sphere solution (100 mL), all six spheres filled slowly bottom up, stems sealed, lung insert with low-density beads, body water fill, weigh for the true volume, background activity, mix with the air bubble, top off and leak check.
 - Scanner room: lying flat, lasers on the sphere plane. Results: contrast Q_H and background variability N per sphere, lung residual, actual ratio.
 
+## Units
+The dose calibrator has a Ci / Bq UNITS key. Ci mode shows µCi and mCi; Bq mode auto-ranges Bq, kBq, MBq and GBq (1 mCi = 37 MBq). The choice is remembered, and the worksheet, log and console activity fields follow it (MBq in Bq mode). Plans and the ACR dose table stay in mCi, as the ACR publishes them.
+
 ## Read this before sharing it
 - Training tool, not for clinical use. The scanner is generic and not affiliated with any vendor.
 - ACR steps, dose table and pass limits follow the ACR Accreditation Support page "Phantom Testing: PET" (revised Nov 2026). Recovery coefficients, noise, artifact sizes and tolerances are simulation values.
@@ -32,4 +35,4 @@ Pick the phantom in the header: ACR PET phantom, Hoffman 3D brain, or NEMA IEC b
 - Hoffman: the 0.6 mCi target, bubble behavior, gray/white contrast and the 2.6 ratio limit are simulator values. NEMA: the phantom outline is simplified; recovery, variability and lung residual are simulated. Your vendor specification and physicist govern acceptance.
 
 ## Files
-`acr.js`, `hoffman.js`, `nema.js` scenario logic (no DOM), `core.js` shared hot lab, calibrator and scanner logic, `ui.js` stations, `ui-scen.js` Hoffman and NEMA views, `scanner.js` 3D room, `pet.css` + `styles.css` (from the dose calibrator lab), `sound.js` (from the dose calibrator lab), `vendor/three.min.js` (three.js r159, MIT).
+`acr.js`, `hoffman.js`, `nema.js` scenario logic (no DOM), `units.js` activity units, `core.js` shared hot lab, calibrator and scanner logic, `ui.js` stations, `ui-scen.js` Hoffman and NEMA views, `scanner.js` 3D room, `pet.css` + `styles.css` (from the dose calibrator lab), `sound.js` (from the dose calibrator lab), `vendor/three.min.js` (three.js r159, MIT).

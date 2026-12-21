@@ -276,7 +276,7 @@
     }
     return res(true, msg);
   }
-  function fmtAct(mCi) { return mCi >= 1 ? mCi.toFixed(3) + ' mCi' : (mCi * 1000).toFixed(1) + ' \u00b5Ci'; }
+  function fmtAct(mCi) { return window.PetUnits.fmt(mCi); }
 
   /* ---------- Fill station ---------- */
   function injectA() {

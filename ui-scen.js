@@ -128,13 +128,13 @@
       return '<div class="console"><h3>Acquisition console</h3><div class="formrow">' +
         '<label class="field">Protocol<select id="cProt"><option value="brain">Brain</option><option value="wb">Whole body FDG</option><option value="cardiac">Cardiac</option></select></label>' +
         '<label class="field">Frames<select id="cFr"><option value="4x5">4 \u00d7 5 min</option><option value="1x20">1 \u00d7 20 min</option><option value="1x10">1 \u00d7 10 min</option></select></label>' +
-        '<label class="field">Activity (mCi)<input id="cA" type="number" step="0.001" value="' + (c.activity || '') + '"></label>' +
+        '<label class="field">Activity (' + window.PetUnits.cu + ')<input id="cA" type="number" step="0.001" value="' + window.PetUnits.showAct(c.activity || '') + '"></label>' +
         '<label class="field">Assay time (HH:MM)<input id="cT" value="' + (c.time || '') + '"></label>' +
-        '<label class="field">Residual (mCi)<input id="cR" type="number" step="0.0001" value="' + (c.residual != null ? c.residual : '') + '"></label>' +
+        '<label class="field">Residual (' + window.PetUnits.cu + ')<input id="cR" type="number" step="0.0001" value="' + (c.residual != null ? window.PetUnits.showAct(c.residual) : '') + '"></label>' +
         '<button class="btn" data-a="console">Save</button></div>' +
         '<div class="row"><button class="btn primary" data-a="acquire">Scout, CT and PET: acquire</button><span class="note">Scan booked ' + hm(s.slot) + ' (' + (d >= 0 ? d.toFixed(0) + ' min ago' : (-d).toFixed(0) + ' min from now') + ').</span></div></div>';
     }
-    const consoleRead = () => ({ protocol: num('cProt'), frames: num('cFr'), activity: num('cA'), time: num('cT'), residual: num('cR') });
+    const consoleRead = () => ({ protocol: num('cProt'), frames: num('cFr'), activity: window.PetUnits.inAct(num('cA')), time: num('cT'), residual: window.PetUnits.inAct(num('cR')) });
     function res() {
       const s = A.S, r = s.result;
       if (!r) return '<p class="empty">No scan yet. Acquire in the scanner room to see images and your score.</p>';
@@ -265,12 +265,12 @@
       return '<div class="console"><h3>Acquisition console</h3><div class="formrow">' +
         '<label class="field">Protocol<select id="cProt" style="width:auto"><option value="nema">NEMA image quality</option><option value="wb">Whole body FDG</option></select></label>' +
         '<label class="field">Time per bed (min)<input id="cBed" type="number" step="0.5" value="' + (c.bed || '') + '"></label>' +
-        '<label class="field">Background activity (mCi)<input id="cA" type="number" step="0.001" value="' + (c.activity || '') + '"></label>' +
+        '<label class="field">Background activity (' + window.PetUnits.cu + ')<input id="cA" type="number" step="0.001" value="' + window.PetUnits.showAct(c.activity || '') + '"></label>' +
         '<label class="field">Assay time (HH:MM)<input id="cT" value="' + (c.time || '') + '"></label>' +
         '<button class="btn" data-a="console">Save</button></div><p class="note">Time per bed follows your protocol or the NU 2 timing; the simulator does not score it.</p>' +
         '<div class="row"><button class="btn primary" data-a="acquire">Scout, CT and PET: acquire</button><span class="note">Planned ' + hm(s.slot) + ' (' + (d >= 0 ? d.toFixed(0) + ' min ago' : (-d).toFixed(0) + ' min from now') + ').</span></div></div>';
     }
-    const consoleRead = () => ({ protocol: num('cProt'), bed: num('cBed'), activity: num('cA'), time: num('cT') });
+    const consoleRead = () => ({ protocol: num('cProt'), bed: num('cBed'), activity: window.PetUnits.inAct(num('cA')), time: num('cT') });
     function res() {
       const s = A.S, r = s.result, n = N_();
       if (!r) return '<p class="empty">No scan yet. Acquire in the scanner room to see images and your score.</p>';
