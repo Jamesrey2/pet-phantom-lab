@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PET phantom lab</title>
+<meta name="claude:search" content="A browser training simulator for PET technologists: prepare, fill and scan the ACR PET phantom. Draw and assay Dose A and Dose B, dilute the F-18 stock, fill the 1000 mL water bag and cylinders, take test doses, mix, top off, then place the phantom on a generic PET/CT table, level it and center it with gantry lasers. Simulated images with SUV pass/fail, scoring, debrief and instructor fault injection. Builds on the dose calibrator lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0f13; --panel:#131b22; --panel2:#1a252e; --ink:#e8eef3; --muted:#93a4b2; --line:#2a3945;
+  --accent:#4cc9e0; --accent-ink:#04222a; --hazard:#ffc531; --laser:#ff3b3b;
+  --pass:#5fd493; --warn:#f0b35a; --fail:#ff8e84;
+  --pass-bg:#16362a; --warn-bg:#3a2b12; --fail-bg:#3d1f1d;
+  --font-ui:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font-ui)}
+h1,h2,h3{margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--hazard);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="pet.css">
+</head>
+<body>
+<header class="top">
+  <h1><span class="hz"></span>PET phantom lab<small>Training simulator, not for clinical use</small></h1>
+  <label class="field inline">Phantom
+    <select id="scenario">
+      <option value="acr">ACR PET phantom</option>
+      <option value="hoffman">Hoffman 3D brain</option>
+      <option value="nema">NEMA IEC body (NU 2-2024)</option>
+    </select>
+  </label>
+  <div class="seg" role="group" aria-label="Mode" id="modeSeg">
+    <button data-mode="guided" aria-pressed="true" title="Steps in order, with hints">Guided</button>
+    <button data-mode="practice" aria-pressed="false" title="Any order, hints on request">Practice</button>
+    <button data-mode="assessment" aria-pressed="false" title="No hints, random faults, scored">Assessment</button>
+  </div>
+  <span class="spacer"></span>
+  <div class="hdrclock"><span class="clock" id="clock"></span><span class="skips" id="skips"></span></div>
+  <button class="btn" id="instrBtn">Instructor</button>
+  <button class="btn" id="soundBtn" aria-pressed="true">Sound on</button>
+  <button class="btn danger" id="resetBtn">Restart</button>
+</header>
+
+<main class="petlab">
+  <aside class="card steps" aria-label="Procedure">
+    <h2 class="sec">ACR procedure</h2>
+    <ol id="steps"></ol>
+  </aside>
+  <section class="card station" aria-label="Station">
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="flash" class="flash" hidden></div>
+    <div id="panel"></div>
+  </section>
+  <aside class="card side" aria-label="Worksheet and log">
+    <h2 class="sec">Phantom dilution worksheet</h2>
+    <div id="sheet"></div>
+    <h2 class="sec">Lab log</h2>
+    <div id="log" class="logbox"></div>
+  </aside>
+</main>
+
+<dialog id="instr" class="card">
+  <h2>Instructor</h2>
+  <p class="note">Pick faults for the next run, then press Start. Assessment mode with nothing ticked picks random faults.</p>
+  <div id="faultList" class="fault-grid"></div>
+  <div class="row" style="margin-top:12px"><button class="btn primary" id="instrStart">Start new run</button><button class="btn" id="instrClose">Close</button></div>
+</dialog>
+
+<footer class="foot">
+  ACR steps follow the ACR Accreditation Support page "Phantom Testing: PET" (revised November 2026). Dose table and pass limits are from that page; recovery, noise, artifacts and the scanner model are simulated and generic. Your site SOP, the current ACR instructions and your physicist govern real testing. Builds on the dose calibrator lab.
+</footer>
+
+<script src="vendor/three.min.js"></script>
+<script src="sound.js"></script>
+<script src="acr.js"></script>
+<script src="core.js"></script>
+<script src="hoffman.js"></script>
+<script src="nema.js"></script>
+<script src="scanner.js"></script>
+<script src="ui-scen.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

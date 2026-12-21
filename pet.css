@@ -1,0 +1,86 @@
+/* PET phantom lab layout and stations. Base look comes from the dose calibrator lab's styles.css. */
+.petlab{display:grid;grid-template-columns:270px minmax(0,1fr) 330px;gap:14px;padding:14px;align-items:start}
+@media (max-width:1300px){.petlab{grid-template-columns:240px minmax(0,1fr)}.side{grid-column:1/-1}}
+@media (max-width:860px){.petlab{grid-template-columns:minmax(0,1fr)}}
+.steps,.side{position:sticky;top:70px;max-height:calc(100vh - 84px);overflow:auto}
+.steps ol{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:12.5px}
+.steps li{display:grid;grid-template-columns:18px 1fr;gap:6px;padding:5px 6px;border-radius:7px;color:var(--muted)}
+.steps li .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:#6f8291;display:block}
+.steps li.done{color:var(--ink)}
+.steps li.done .ico{color:var(--pass)}
+.steps li.bad .ico{color:var(--fail)}
+.steps li.next{background:#1d3340;color:var(--ink);outline:1px solid #2f6177}
+.steps.hidden li:not(.done):not(.next) .t{filter:blur(3px)}
+.ico{font-weight:700}
+.field.inline{flex-direction:row;align-items:center;gap:6px}
+.hdrclock{display:flex;align-items:center;gap:8px}
+.skips{display:flex;gap:4px}
+.flash{font-size:13px}
+.flash.ok{border-color:#2d6b4a}.flash.no{border-color:#7a3b35;background:var(--fail-bg)}
+.logbox{font-size:12px;display:grid;gap:4px;max-height:44vh;overflow:auto}
+.logbox div{display:grid;grid-template-columns:44px 1fr;gap:6px;border-bottom:1px solid var(--line);padding:3px 0}
+.logbox .tm{font-family:var(--font-mono);color:var(--muted)}
+.logbox .bad{color:var(--fail)}
+.sheet{width:100%;border-collapse:collapse;font-size:12.5px}
+.sheet td{padding:4px 6px;border-bottom:1px solid var(--line)}
+.sheet td:last-child{text-align:right;font-family:var(--font-mono)}
+.foot{padding:4px 16px 22px;color:var(--muted);font-size:12px;max-width:1100px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
+.box h3{font-size:13.5px;margin-bottom:8px}
+.acrtbl tr{cursor:pointer}
+.acrtbl tr.sel td{background:#1d3a2c}
+.acrtbl tr:hover td{background:#1b2c38}
+.formrow{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:6px 0}
+.formrow .field input,.formrow .field select{width:110px}
+.hint{font-size:12px;color:#9fd8ff;background:#132a38;border:1px solid #24506a;border-radius:7px;padding:6px 9px;margin:8px 0}
+.vial{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap}
+.vial figure{margin:0;text-align:center;font-size:12px;color:var(--muted)}
+.vial figure b{display:block;color:var(--ink);font-size:12.5px}
+.stage{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+@media (max-width:1100px){.stage{grid-template-columns:minmax(0,1fr)}}
+.actions{display:grid;gap:6px}
+.actions .btn{text-align:left;padding:7px 10px}
+.actions .btn.next{border-color:var(--hazard);box-shadow:0 0 0 1px var(--hazard) inset}
+.actions .btn.donebtn{opacity:.6}
+.shake{animation:shake .5s ease-in-out}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}
+.cylmenu{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.calwrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px}
+@media (max-width:900px){.calwrap{grid-template-columns:minmax(0,1fr)}}
+.chamberlist{display:grid;gap:5px}
+.chamberlist button{text-align:left}
+.chamberlist button[aria-pressed=true]{border-color:var(--hazard);background:#2b2610}
+.room{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#0c1217}
+.room canvas{display:block;width:100%;height:440px;cursor:grab}
+.room .hud{position:absolute;left:10px;top:10px;display:grid;gap:4px;font:12px var(--font-mono);color:#cfe3ef;background:rgba(5,10,14,.7);padding:7px 9px;border-radius:7px;pointer-events:none}
+.room .views{position:absolute;right:10px;top:10px;display:flex;gap:4px}
+.room .views .btn{background:rgba(20,30,38,.85)}
+.level{display:inline-block;width:120px;height:16px;border-radius:9px;background:#1c3a1f;border:1px solid #3e7a43;position:relative;vertical-align:middle}
+.level i{position:absolute;top:2px;width:22px;height:10px;border-radius:6px;background:#d9ff8a;box-shadow:0 0 6px #d9ff8a}
+.level:after{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:1px solid #9bd39b;transform:translateX(-12px)}
+.level:before{content:'';position:absolute;left:50%;top:0;bottom:0;border-left:1px solid #9bd39b;transform:translateX(12px)}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.ctl .box{display:grid;gap:6px}
+.pad{display:flex;gap:4px;flex-wrap:wrap}
+.pad .btn{min-width:44px}
+.console{background:#0f1b24;border:1px solid #284456;border-radius:10px;padding:12px;margin-top:12px}
+.console h3{font-size:13px;color:#8fd3ea;margin-bottom:8px}
+.imgwrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.imgwrap canvas{background:#000;border-radius:8px;border:1px solid var(--line)}
+.score{font-size:34px;font-weight:700;font-family:var(--font-mono)}
+.bars{display:grid;gap:6px;min-width:260px}
+.bar{display:grid;grid-template-columns:170px 1fr 48px;gap:8px;align-items:center;font-size:12.5px}
+.bar span.b{height:8px;border-radius:5px;background:#23323d;position:relative;overflow:hidden}
+.bar span.b i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+dialog.card{color:var(--ink);max-width:640px;border:1px solid var(--line)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.fault-grid label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12.5px}
+.link{background:none;border:0;color:var(--accent);padding:0;text-decoration:underline;cursor:pointer}
+.ctl{align-items:start}
+.ctl .box{align-content:start}
+.ctl .box .btn.primary{justify-self:start}
+.top{gap:8px 14px;padding:8px 14px}
+.top .field.inline select{max-width:170px}
+.ctl{grid-template-columns:1fr 1fr 1.6fr}
+@media (max-width:1000px){.ctl{grid-template-columns:1fr}}
